@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THW Einsatzsimulation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --thw-blue: #0047ab;
+    --thw-light: #00aaff;
+    --thw-gold: #ffd700;
+    --thw-green: #00e676;
+    --thw-red: #ff3d3d;
+    --thw-orange: #ff6d00;
+    --bg-deep: #010714;
+    --bg-panel: #020d24;
+    --bg-card: #041230;
+    --border: #0a2a6e;
+    --text: #cde4ff;
+    --dim: #3a5a80;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,68,171,0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,68,171,0.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 100vh;
+  }
+
+  /* === HEADER === */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--thw-light);
+    padding: 10px 18px;
+    border-radius: 4px;
+    box-shadow: 0 0 20px rgba(0,170,255,0.1);
+  }
+
+  #header .title {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1.1rem;
+    color: var(--thw-light);
+    letter-spacing: 2px;
+    text-shadow: 0 0 12px rgba(0,170,255,0.6);
+  }
+
+  #header .title span {
+    color: var(--thw-gold);
+  }
+
+  #status-bar {
+    display: flex;
+    gap: 24px;
+    font-size: 0.85rem;
+  }
+
+  .stat { color: var(--dim); }
+  .stat strong { color: var(--thw-gold); }
+  .stat.notes strong { color: var(--thw-light); }
+
+  /* === ASCII PANEL === */
+  #ascii-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 20px;
+    min-height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.4s, border-color 0.4s;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+  }
+
+  #ascii-panel::before {
+    content: 'EINSATZLAGE';
+    position: absolute;
+    top: 8px; left: 14px;
+    font-size: 0.65rem;
+    color: var(--dim);
+    letter-spacing: 3px;
+  }
+
+  #ascii-art {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    white-space: pre;
+    text-align: center;
+    transition: color 0.3s;
+    text-shadow: 0 0 8px currentColor;
+  }
+
+  /* === CURRENT ITEM LABEL === */
+  #item-label {
+    text-align: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    color: var(--thw-green);
+    letter-spacing: 4px;
+    min-height: 18px;
+    text-shadow: 0 0 10px rgba(0,230,118,0.5);
+    transition: opacity 0.2s;
+  }
+
+  /* === LOG PANEL === */
+  #log-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 18px;
+    min-height: 200px;
+    max-height: 260px;
+    overflow-y: auto;
+    position: relative;
+    scroll-behavior: smooth;
+  }
+
+  #log-panel::before {
+    content: 'EINSATZLOG';
+    position: absolute;
+    top: 8px; left: 14px;
+    font-size: 0.65rem;
+    color: var(--dim);
+    letter-spacing: 3px;
+  }
+
+  #log-content {
+    padding-top: 18px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+  }
+
+  #log-content .gold    { color: var(--thw-gold); }
+  #log-content .cyan    { color: var(--thw-light); }
+  #log-content .green   { color: var(--thw-green); }
+  #log-content .red     { color: var(--thw-red); }
+  #log-content .orange  { color: var(--thw-orange); }
+  #log-content .dim     { color: var(--dim); }
+  #log-content .white   { color: #eef4ff; }
+  #log-content .yellow  { color: #ffe066; }
+
+  #log-panel::-webkit-scrollbar { width: 4px; }
+  #log-panel::-webkit-scrollbar-track { background: var(--bg-deep); }
+  #log-panel::-webkit-scrollbar-thumb { background: var(--thw-blue); border-radius: 2px; }
+
+  /* === BUTTON PANEL === */
+  #btn-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-bottom: 2px solid var(--thw-blue);
+    border-radius: 4px;
+    padding: 14px 14px;
+    min-height: 110px;
+    position: relative;
+  }
+
+  #btn-panel::before {
+    content: 'AKTION';
+    position: absolute;
+    top: 8px; left: 14px;
+    font-size: 0.65rem;
+    color: var(--dim);
+    letter-spacing: 3px;
+  }
+
+  #btn-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .thw-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    padding: 9px 14px;
+    border: 1px solid var(--thw-blue);
+    background: rgba(0,71,171,0.2);
+    color: #a8c8ff;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .thw-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,170,255,0.08), transparent);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .thw-btn:hover {
+    border-color: var(--thw-light);
+    color: #fff;
+    background: rgba(0,120,220,0.35);
+    box-shadow: 0 0 12px rgba(0,170,255,0.3), inset 0 0 12px rgba(0,170,255,0.05);
+    transform: translateY(-1px);
+  }
+
+  .thw-btn:hover::before { opacity: 1; }
+
+  .thw-btn:active { transform: translateY(0); }
+
+  .thw-btn.green-btn {
+    border-color: var(--thw-green);
+    color: var(--thw-green);
+    background: rgba(0,230,118,0.1);
+  }
+  .thw-btn.green-btn:hover {
+    background: rgba(0,230,118,0.25);
+    box-shadow: 0 0 12px rgba(0,230,118,0.3);
+  }
+
+  .thw-btn.red-btn {
+    border-color: var(--thw-red);
+    color: var(--thw-red);
+    background: rgba(255,61,61,0.1);
+  }
+  .thw-btn.red-btn:hover {
+    background: rgba(255,61,61,0.2);
+    box-shadow: 0 0 12px rgba(255,61,61,0.3);
+  }
+
+  .thw-btn.gold-btn {
+    border-color: var(--thw-gold);
+    color: var(--thw-gold);
+    background: rgba(255,215,0,0.1);
+  }
+
+  .thw-btn.locked {
+    border-color: #1a2a40;
+    color: var(--dim);
+    background: rgba(10,15,30,0.4);
+    cursor: not-allowed;
+  }
+  .thw-btn.locked:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: #1a2a40;
+    color: var(--dim);
+    background: rgba(10,15,30,0.4);
+  }
+
+  /* === PUZZLE INPUT === */
+  .puzzle-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .puzzle-input {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    padding: 8px 14px;
+    background: rgba(0,20,60,0.8);
+    border: 1px solid var(--thw-blue);
+    border-radius: 3px;
+    color: #fff;
+    outline: none;
+    width: 200px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .puzzle-input:focus {
+    border-color: var(--thw-light);
+    box-shadow: 0 0 10px rgba(0,170,255,0.3);
+  }
+
+  /* === MISSION RESULT BOX === */
+  .result-box {
+    border: 1px solid;
+    padding: 10px 16px;
+    border-radius: 3px;
+    margin: 6px 0;
+    font-size: 0.9rem;
+  }
+
+  .result-box.success {
+    border-color: var(--thw-gold);
+    background: rgba(255,215,0,0.06);
+    color: var(--thw-gold);
+  }
+
+  .result-box.fail {
+    border-color: var(--thw-red);
+    background: rgba(255,61,61,0.06);
+    color: var(--thw-red);
+  }
+
+  /* === FOOTER === */
+  #footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--dim);
+    padding: 4px;
+    letter-spacing: 2px;
+  }
+
+  /* === SCAN LINE EFFECT === */
+  #ascii-panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.06) 2px,
+      rgba(0,0,0,0.06) 4px
+    );
+    pointer-events: none;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-line { animation: fadeIn 0.2s ease-out; }
+
+  @keyframes pulse {
+    0%, 100% { text-shadow: 0 0 8px currentColor; }
+    50%       { text-shadow: 0 0 20px currentColor; }
+  }
+  #ascii-art { animation: pulse 3s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div class="title">THW <span>EINSATZ</span>SIMULATION</div>
+    <div id="status-bar">
+      <div class="stat">PUNKTE: <strong id="pts-display">0</strong></div>
+      <div class="stat notes">NOTIZEN: <strong id="notes-display">0</strong></div>
+    </div>
+  </div>
+
+  <!-- ASCII ART PANEL -->
+  <div id="ascii-panel">
+    <pre id="ascii-art"></pre>
+  </div>
+
+  <!-- CURRENT ITEM LABEL -->
+  <div id="item-label"></div>
+
+  <!-- LOG -->
+  <div id="log-panel">
+    <div id="log-content"></div>
+  </div>
+
+  <!-- BUTTONS -->
+  <div id="btn-panel">
+    <div id="btn-grid"></div>
+  </div>
+
+  <div id="footer">TECHNISCHES HILFSWERK &nbsp;|&nbsp; EINSATZSIMULATION v2.0</div>
+
+</div>
+
+<script>
+// ===================== DATA =====================
+
+const VEHICLES  = ["GKW","MTW","MzKW","Pumpenhaenger","Lichtmast","SEA"];
+const EQUIPMENT = ["Rettungsboote","Kettensaegen","Technik-Koffer","Seile","Beleuchtung"];
+
+const ASCII = {
+  MENU: {
+    art:`  _____ _   _ __        __
+ |_   _| | | |\\ \\      / /
+   | | | |_| | \\ \\ /\\ / /
+   | | |  _  |  \\ V  V /
+   |_| |_| |_|   \\_/\\_/
+
+  TECHNISCHES HILFSWERK
+  === EINSATZSIMULATION ===`,
+    color:'#00aaff', bg:'#020a20'
+  },
+  vehicles: {
+    GKW:{art:`       _________________________
+      |  THW   |  [GKW]  |  [] |
+      |________|_________|_____|
+      |  Geraetekraftwagen      |
+      |_________________________|
+       (o)                   (o)
+  >> Schweres Einsatzfahrzeug <<`,color:'#00aaff',bg:'#001030'},
+    MTW:{art:`       ___________________
+      | THW |   [MTW]    |
+      |_____|____________|
+      | [o] [o] [o] [o] |
+      |_________________|
+       (o)           (o)
+  >> Mannschaftstransport <<`,color:'#64dc64',bg:'#001800'},
+    MzKW:{art:`       ______________________
+      | THW |   [MzKW]  |[] |
+      |_____|___________|___|
+      | Pumpe | Schluch | W |
+      |_____________________|
+       (o)              (o)
+  >> Mehrzweckkraftwagen <<`,color:'#ffc800',bg:'#281e00'},
+    Pumpenhaenger:{art:`            ___________
+           |  PUMPE   |
+     ______|__________|______
+    | ~~> |  [====]  | ~~> |
+    |     | WASSER   |     |
+    |_____|__________|_____|
+      (o)              (o)
+  >> Pumpenhaenger <<`,color:'#00ffff',bg:'#00003c'},
+    Lichtmast:{art:`         * * * * * * *
+        [  LICHT AN  ]
+             ||
+             ||
+        _____|_____
+       |  MAST    |
+       |__________|
+  >> Lichtmast - Beleuchtung <<`,color:'#ffff00',bg:'#282800'},
+    SEA:{art:`        _____________
+       | ~~~STROM~~~ |
+       |  [SEA]  ~V~ |
+       |  Generator  |
+       |  230V 400V  |
+       |_____________|
+        (o)       (o)
+  >> Stromerzeuger <<`,color:'#ff4500',bg:'#320a00'},
+  },
+  equipment:{
+    Rettungsboote:{art:`       ~  ~  ~  ~  ~  ~
+      ________________
+     /  RETTUNGSBOOT  \\
+    / [THW] ~~~~~~~~~ /
+   /___________________\\
+   ~  ~  ~  ~  ~  ~  ~
+  >> Rettungsboot <<`,color:'#00ffff',bg:'#000050'},
+    Kettensaegen:{art:`        _____________
+       |  KETTENSAEGE|
+       |  [=======O] |
+       |  ZZZZZZZZ>  |
+       |_____________|
+    Schnitt: Holz / Baum
+  >> Kettensaege <<`,color:'#ff4500',bg:'#280a00'},
+    'Technik-Koffer':{art:`        ___________
+       |  TECHNIK  |
+       |-----------|
+       | [Schluessel]|
+       | [Werkzeug] |
+       | [Ersatz]   |
+       |___________|
+  >> Technik-Koffer <<`,color:'#b4b4ff',bg:'#0a0a32'},
+    Seile:{art:`        ___________
+       / ~ ~ ~ ~ ~ \\
+      | SEIL/LEINE  |
+      |  ~~~~~~~~~ |
+      |  50m Seile |
+       \\___________/
+  >> Seile & Leitern <<`,color:'#c8a050',bg:'#1e1400'},
+    Beleuchtung:{art:`       * * * * * * * *
+      [  BELEUCHTUNG ]
+       * * * * * * * *
+          |      |
+       [Lampe] [Lampe]
+          |      |
+  >> Mobile Beleuchtung <<`,color:'#ffff00',bg:'#282800'},
+  },
+  missions:[
+    {art:`  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~
+ ~~~      HOCHWASSER      ~~~
+  ____          ____
+ |THW |~~~~~~~~~|BOOT|
+ |GKW |~~~~~~~~~|~~~~|
+ |____|~~~~~~~~~|____|
+  ~ ~ ~ ~ Pumpe laeuft ~ ~ ~ ~`,color:'#00ffff',bg:'#00004e'},
+    {art:`      )   )   )   )   )
+   (    FEUER  FEUER    )
+  )   Lagerhaus brennt   (
+   /|\\   /|\\   /|\\   /|\\
+  / | \\ / | \\ / | \\ / | \\
+ |     THW  TEAM          |
+ |_________________________|
+        ### BRAND ###`,color:'#ff4500',bg:'#3c0a00'},
+    {art:` ================================
+      AUTOBAHN  SPERRUNG
+ ================================
+  [LKW]---X---[UNFALL]---X---
+ ----------//----------------
+  [THW]    ||    [GKW]
+ ----------\\\\----------------
+      *** ABSPERRUNG ***`,color:'#ffff00',bg:'#1e1e00'},
+    {art:`    \\  |  /    \\  |  /
+     \\ | /      \\ | /
+  ====BAUM=====BAUM====
+  ----Strasse----------
+  [THW] [SAEGE] [SEIL]
+  ----Strasse----------
+      *** SPERRUNG ***`,color:'#00e676',bg:'#002800'},
+    {art:`  * Wald * Wald * Wald * Wald *
+ /T\\ /H\\ /W\\ /!\\ /?\\
+      SUCHTEAM  IM  EINSATZ
+       *  Rettungsboot  *
+     [ VERMISSTE PERSON ]
+      *** SUCHE LAEUFT ***`,color:'#96ff96',bg:'#001900'},
+  ]
+};
+
+// ===================== MISSIONS =====================
+
+function buildMissions() {
+  const raw = [
+    { title:"Hochwasser im Dorf", prolog:"Ein Dorf ist ueberflutet. Der Zugtrupp muss Pumpen, Boote und Licht einsetzen.",
+      chapters:[
+        {text:"Welche Fahrzeuge schickst du zuerst?",choices:["GKW + MzKW","Nur MTW","Pumpenhaenger"],outcomes:["Wasser wird effektiv abgepumpt.","Keine direkte Hilfe, Punkteabzug!","Gute Ausstattung, aber langsamer."],clue:"GKW + MzKW optimal",pts:3,pQ:"Wie viele Buchstaben hat PUMPE?",pA:"5"},
+        {text:"Lichtmast oder SEA einsetzen?",choices:["Lichtmast + SEA","Nur Lichtmast","Nur SEA"],outcomes:["Beleuchtung und Strom vorhanden.","Kein Strom, Punkteabzug!","Kein Licht, Punkteabzug!"],clue:"Licht und Energie sichern",pts:4,pQ:"8 + 7 = ?",pA:"15"},
+        {text:"Boote oder Pumpenhaenger zuerst?",choices:["Boote + Team","Pumpenhaenger zuerst","Beobachtung"],outcomes:["Menschen werden schnell gerettet.","Menschen warten, Punkteabzug!","Zu spaet reagiert, Punkteabzug!"],clue:"Menschenrettung priorisieren",pts:5,pQ:"3 + 4 = ?",pA:"7"},
+        {text:"Pumpe defekt! Was tun?",choices:["Techniker + Ersatzteile","Warten lassen","Andere Pumpe verlegen"],outcomes:["Pumpe laeuft wieder.","Punkteabzug!","Verzoegerung, Punkteabzug!"],clue:"Techniker noetig",pts:6,pQ:"Wie viele Buchstaben hat TECHNIKER?",pA:"9"},
+        {text:"Einsatz abgeschlossen. Was nun?",choices:["Mission beenden","Bericht an Behoerden","Team auswerten"],outcomes:["Alles gut dokumentiert.","Offizielle Anerkennung.","Lernen fuer naechste Einsaetze."],clue:"Einsatz abgeschlossen",pts:7,pQ:"2, 4, 8, 16, ?",pA:"32"},
+      ]
+    },
+    { title:"Brand im Lagerhaus", prolog:"Im Lagerhaus brennt es. Einsatzkraefte muessen loeschen und sichern.",
+      chapters:[
+        {text:"Feuer im Lagerhaus! Welche Fahrzeuge zuerst?",choices:["GKW + MTW","Nur MTW","MzKW + Pumpenhaenger"],outcomes:["Loeschangriff kann starten.","Feuer breitet sich aus, Punkteabzug!","Zu langsam, Einsatz verzoegert."],clue:"Schneller Loeschangriff",pts:3,pQ:"Wie viele Buchstaben hat FEUER?",pA:"5"},
+        {text:"Womit sichern wir die Einsatzstelle?",choices:["Absperrungen + Beleuchtung","Nur Beleuchtung","Nichts"],outcomes:["Gefahr minimiert.","Gefahr fuer Team, Punkteabzug!","Team verletzt, Punkteabzug!"],clue:"Sicherung vor Gefahren",pts:4,pQ:"6 + 4 = ?",pA:"10"},
+        {text:"Feuer droht auf Nachbargebaeude. Was tun?",choices:["Riegelstellung aufbauen","Abwarten","Nur beobachten"],outcomes:["Nachbargebaeude geschuetzt.","Brand greift ueber, Punkteabzug!","Zu spaet, Punkteabzug!"],clue:"Riegelstellung bauen",pts:5,pQ:"5 + 7 = ?",pA:"12"},
+        {text:"Mitarbeiter vermisst. Wie handeln?",choices:["Suchteam + Licht","Abwarten","Nur Beleuchtung einsetzen"],outcomes:["Mitarbeiter gerettet.","Verspaetete Rettung, Punkteabzug!","Hilft wenig, Punkteabzug!"],clue:"Rettung hat hoechste Prioritaet",pts:6,pQ:"Wie viele Buchstaben hat RETTUNG?",pA:"7"},
+        {text:"Einsatz beendet. Bericht erstellen?",choices:["Ja, Bericht an Behoerden","Nur intern","Gar nicht"],outcomes:["Einsatz offiziell dokumentiert.","Keine offizielle Anerkennung.","Punkteabzug!"],clue:"Einsatzabschluss",pts:7,pQ:"1, 2, 4, 8, ?",pA:"16"},
+      ]
+    },
+    { title:"Unfall auf der Autobahn", prolog:"Ein LKW-Unfall blockiert die Autobahn. THW muss sichern und bergen.",
+      chapters:[
+        {text:"LKW-Unfall auf Autobahn. Fahrzeuge auswaehlen:",choices:["GKW + MTW","Nur MTW","Pumpenhaenger + MzKW"],outcomes:["Schnelle Sicherung.","Keine Bergung, Punkteabzug!","Bergung dauert laenger."],clue:"Unfallstelle sichern",pts:3,pQ:"Wie viele Buchstaben hat UNFALL?",pA:"6"},
+        {text:"Verletzte muessen versorgt werden.",choices:["Rettungsboote + Teams","Nur Teams","Abwarten"],outcomes:["Verletzte schnell versorgt.","Versorgung verzoegert, Punkteabzug!","Verletzte in Gefahr, Punkteabzug!"],clue:"Rettung hat Prioritaet",pts:4,pQ:"3 + 6 = ?",pA:"9"},
+        {text:"Gefaehrliche Stoffe ausgelaufen!",choices:["Sicherung + Schutzkleidung","Abwarten","Nur Beobachtung"],outcomes:["Gefahr gebannt.","Gefahr erhoeht, Punkteabzug!","Zu spaet, Punkteabzug!"],clue:"Gefahr minimieren",pts:5,pQ:"2 + 2 = ?",pA:"4"},
+        {text:"Autobahn muss schnell frei sein.",choices:["Bagger + Team","Nur Handarbeit","Abwarten"],outcomes:["Strasse schnell frei.","Zu langsam, Punkteabzug!","Stau steigt, Punkteabzug!"],clue:"Schnelle Raeumung",pts:6,pQ:"4 + 4 = ?",pA:"8"},
+        {text:"Mission beendet. Nachbesprechung?",choices:["Ja, Team besprechen","Nein","Nur Bericht schreiben"],outcomes:["Lessons Learned umgesetzt.","Punkteabzug!","Teilweise Punkte."],clue:"Einsatz abgeschlossen",pts:7,pQ:"1, 3, 9, ?",pA:"27"},
+      ]
+    },
+    { title:"Baum auf Strasse", prolog:"Ein Baum blockiert die Hauptstrasse. THW muss ihn entfernen.",
+      chapters:[
+        {text:"Grosser Baum blockiert Strasse. Fahrzeuge?",choices:["GKW + MTW","Nur MTW","MzKW + Pumpenhaenger"],outcomes:["Baum schnell beseitigt.","Zu langsam, Punkteabzug!","Verspaetung bei Raeumung."],clue:"Strasse frei machen",pts:3,pQ:"Wie viele Buchstaben hat BAUM?",pA:"4"},
+        {text:"Welche Ausruestung fuer den Baum?",choices:["Kettensaegen + Seile","Nur Kettensaegen","Nur Seile"],outcomes:["Baum sicher entfernt.","Gefahr fuer Team, Punkteabzug!","Hilft wenig, Punkteabzug!"],clue:"Sichere Entfernung",pts:4,pQ:"7 + 5 = ?",pA:"12"},
+        {text:"Stromleitungen in Gefahr!",choices:["Abschalten + sichern","Abwarten","Nur beobachten"],outcomes:["Gefahr gebannt.","Gefahr bleibt, Punkteabzug!","Zu spaet, Punkteabzug!"],clue:"Strom abschalten",pts:5,pQ:"3 + 8 = ?",pA:"11"},
+        {text:"Verkehr umleiten?",choices:["Ja, Absperrungen aufstellen","Nein","Nur Warnschilder"],outcomes:["Unfaelle verhindert.","Punkteabzug!","Zu unsicher, Punkteabzug!"],clue:"Verkehr sichern",pts:6,pQ:"2 + 5 = ?",pA:"7"},
+        {text:"Mission abgeschlossen. Team auswerten?",choices:["Ja","Nein","Nur Bericht schreiben"],outcomes:["Lessons Learned umgesetzt.","Punkteabzug!","Teilweise Punkte."],clue:"Einsatz beendet",pts:7,pQ:"1, 2, 4, ?",pA:"8"},
+      ]
+    },
+    { title:"Personensuche im Wald", prolog:"Eine Person ist im Wald vermisst. THW setzt Suchteams und Licht ein.",
+      chapters:[
+        {text:"Person im Wald vermisst. Welche Teams?",choices:["Suchteam + Rettungsboote","Nur Rettungsboote","Abwarten"],outcomes:["Schnelle Rettung moeglich.","Wald nicht abgesucht, Punkteabzug!","Person in Gefahr, Punkteabzug!"],clue:"Schnelle Suche",pts:3,pQ:"Wie viele Buchstaben hat WALD?",pA:"4"},
+        {text:"Welche Ausruestung mitnehmen?",choices:["Licht + Seile","Nur Licht","Nur Seile"],outcomes:["Einsatz sicher und effizient.","Suche schwieriger.","Hilft wenig, Punkteabzug!"],clue:"Ausruestung komplett",pts:4,pQ:"6 + 6 = ?",pA:"12"},
+        {text:"Kommunikation schwierig. Was tun?",choices:["Funkgeraete + Koordinator","Nur Funkgeraete","Abwarten"],outcomes:["Einsatz laeuft reibungslos.","Koordination fehlt, Punkteabzug!","Einsatz verzoegert, Punkteabzug!"],clue:"Koordination sichern",pts:5,pQ:"3 + 3 = ?",pA:"6"},
+        {text:"Gefaehrliche Zone entdeckt!",choices:["Absperrung + Umleitung","Nur Absperrung","Abwarten"],outcomes:["Gefahr gebannt.","Team in Gefahr, Punkteabzug!","Zu spaet, Punkteabzug!"],clue:"Sicherheit zuerst",pts:6,pQ:"4 + 5 = ?",pA:"9"},
+        {text:"Mission abgeschlossen. Berichte schreiben?",choices:["Ja","Nein","Nur intern"],outcomes:["Alles korrekt dokumentiert.","Punkteabzug!","Teilweise Punkte."],clue:"Einsatz beendet",pts:7,pQ:"1, 3, 9, ?",pA:"27"},
+      ]
+    },
+  ];
+  return raw;
+}
+
+// ===================== STATE =====================
+
+const MISSIONS = buildMissions();
+
+let state = {
+  points: 0,
+  notebook: [],
+  unlockedMissions: 1,
+  currentMissionIdx: -1,
+  currentChapterIdx: 0,
+  currentMissionPts: 0,
+  equipStep: 0,
+  equipV1: -1, equipV2: -1, equipE1: -1,
+  phase: 'menu', // menu | equip | mission | puzzle | end
+};
+
+// ===================== SAVE =====================
+
+function saveGame() {
+  localStorage.setItem('thw_save', JSON.stringify({
+    points: state.points,
+    unlockedMissions: state.unlockedMissions
+  }));
+}
+
+function loadGame() {
+  try {
+    const d = JSON.parse(localStorage.getItem('thw_save') || '{}');
+    if (d.points !== undefined) state.points = d.points;
+    if (d.unlockedMissions !== undefined) state.unlockedMissions = d.unlockedMissions;
+  } catch(e) {}
+}
+
+function resetGame() {
+  localStorage.removeItem('thw_save');
+  state.points = 0;
+  state.unlockedMissions = 1;
+  state.notebook = [];
+}
+
+// ===================== UI HELPERS =====================
+
+function setAscii(data) {
+  const el = document.getElementById('ascii-art');
+  const panel = document.getElementById('ascii-panel');
+  el.textContent = data.art;
+  el.style.color = data.color;
+  panel.style.background = data.bg || 'var(--bg-panel)';
+  panel.style.borderColor = data.color ? data.color + '44' : 'var(--border)';
+}
+
+function setItemLabel(text) {
+  document.getElementById('item-label').textContent = text || '';
+}
+
+function log(text, cls) {
+  const el = document.getElementById('log-content');
+  const span = document.createElement('span');
+  span.className = 'log-line ' + (cls || 'white');
+  span.textContent = text;
+  el.appendChild(span);
+  const panel = document.getElementById('log-panel');
+  panel.scrollTop = panel.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('log-content').innerHTML = '';
+}
+
+function updateStatus() {
+  document.getElementById('pts-display').textContent = state.points;
+  document.getElementById('notes-display').textContent = state.notebook.length;
+}
+
+function clearButtons() {
+  document.getElementById('btn-grid').innerHTML = '';
+}
+
+function addButton(label, onClick, cls) {
+  const grid = document.getElementById('btn-grid');
+  const btn = document.createElement('button');
+  btn.className = 'thw-btn ' + (cls || '');
+  btn.textContent = label;
+  if (onClick) btn.addEventListener('click', onClick);
+  grid.appendChild(btn);
+  return btn;
+}
+
+// ===================== SCREENS =====================
+
+function showMainMenu() {
+  state.phase = 'menu';
+  setAscii(ASCII.MENU);
+  setItemLabel('');
+  clearLog();
+  clearButtons();
+
+  log('Willkommen bei der THW Einsatzsimulation!\n', 'gold');
+  log('Gesamtpunkte: ' + state.points + '  |  Freigeschaltet: ' + state.unlockedMissions + ' / ' + MISSIONS.length + '\n\n', 'cyan');
+  log('Waehle einen Einsatz:\n\n', 'white');
+
+  MISSIONS.forEach((m, i) => {
+    const locked = i >= state.unlockedMissions;
+    log('  [' + (i+1) + '] ' + m.title + (locked ? '  -- GESPERRT' : '') + '\n', locked ? 'dim' : 'green');
+  });
+  log('\n', 'white');
+
+  MISSIONS.forEach((m, i) => {
+    const locked = i >= state.unlockedMissions;
+    const btn = addButton((locked ? '🔒 ' : '▶ ') + m.title, locked ? null : () => startEquipPhase(i), locked ? 'locked' : '');
+  });
+
+  // Reset button
+  const resetBtn = addButton('↺ Fortschritt zuruecksetzen', () => {
+    if (confirm('Wirklich alles zuruecksetzen?\nAlle Punkte werden geloescht!')) {
+      resetGame();
+      updateStatus();
+      showMainMenu();
+    }
+  }, 'red-btn');
+
+  updateStatus();
+}
+
+// ===================== EQUIP PHASE =====================
+
+function startEquipPhase(mIdx) {
+  state.currentMissionIdx = mIdx;
+  state.equipStep = 0;
+  state.equipV1 = state.equipV2 = state.equipE1 = -1;
+  state.phase = 'equip';
+
+  setAscii(ASCII.missions[mIdx]);
+  clearLog();
+  log('\n=== FAHRZEUGE & AUSRUESTUNG WAEHLEN ===\n', 'gold');
+  log('Waehle Fahrzeug 1 (hover fuer Vorschau):\n', 'cyan');
+  showEquipButtons();
+}
+
+function showEquipButtons() {
+  clearButtons();
+  setItemLabel('');
+  const isVehicle = state.equipStep < 2;
+  const items = isVehicle ? VEHICLES : EQUIPMENT;
+
+  items.forEach((name, i) => {
+    const btn = addButton(name, () => equipPick(i));
+
+    btn.addEventListener('mouseenter', () => {
+      const data = isVehicle ? ASCII.vehicles[name] : ASCII.equipment[name];
+      if (data) setAscii(data);
+      setItemLabel('>> ' + name + ' <<');
+    });
+
+    btn.addEventListener('mouseleave', () => {
+      setAscii(ASCII.missions[state.currentMissionIdx]);
+      setItemLabel('');
+    });
+  });
+}
+
+function equipPick(idx) {
+  const s = state;
+  if (s.equipStep === 0) {
+    s.equipV1 = idx; s.equipStep = 1;
+    setAscii(ASCII.vehicles[VEHICLES[idx]]);
+    log('✓ Fahrzeug 1: ' + VEHICLES[idx] + '\n', 'green');
+    log('Waehle Fahrzeug 2:\n', 'cyan');
+  } else if (s.equipStep === 1) {
+    if (idx === s.equipV1) { log('⚠ Gleiche Auswahl! -2 Punkte\n', 'orange'); s.points -= 2; updateStatus(); }
+    s.equipV2 = idx; s.equipStep = 2;
+    setAscii(ASCII.vehicles[VEHICLES[idx]]);
+    log('✓ Fahrzeug 2: ' + VEHICLES[idx] + '\n', 'green');
+    log('Waehle Ausruestung 1:\n', 'cyan');
+  } else if (s.equipStep === 2) {
+    s.equipE1 = idx; s.equipStep = 3;
+    const data = ASCII.equipment[EQUIPMENT[idx]];
+    if (data) setAscii(data);
+    log('✓ Ausruestung 1: ' + EQUIPMENT[idx] + '\n', 'green');
+    log('Waehle Ausruestung 2:\n', 'cyan');
+  } else if (s.equipStep === 3) {
+    if (idx === s.equipE1) { log('⚠ Gleiche Auswahl! -2 Punkte\n', 'orange'); s.points -= 2; updateStatus(); }
+    const data = ASCII.equipment[EQUIPMENT[idx]];
+    if (data) setAscii(data);
+    log('✓ Ausruestung 2: ' + EQUIPMENT[idx] + '\n\n', 'green');
+    setItemLabel('');
+    beginMission();
+    return;
+  }
+  showEquipButtons();
+}
+
+// ===================== MISSION =====================
+
+function beginMission() {
+  state.currentChapterIdx = 0;
+  state.currentMissionPts = 0;
+  state.phase = 'mission';
+  const m = MISSIONS[state.currentMissionIdx];
+  setAscii(ASCII.missions[state.currentMissionIdx]);
+  log('----------------------------------------\n', 'dim');
+  log('EINSATZ: ' + m.title + '\n', 'gold');
+  log(m.prolog + '\n', 'white');
+  log('----------------------------------------\n\n', 'dim');
+  showChapter();
+}
+
+function showChapter() {
+  const m = MISSIONS[state.currentMissionIdx];
+  if (state.currentChapterIdx >= m.chapters.length) { endMission(); return; }
+  const ch = m.chapters[state.currentChapterIdx];
+
+  setAscii(ASCII.missions[state.currentMissionIdx]);
+  clearButtons();
+
+  log('[ Kapitel ' + (state.currentChapterIdx+1) + ' / ' + m.chapters.length + ' ]\n', 'dim');
+  log(ch.text + '\n\n', 'white');
+
+  ch.choices.forEach((label, i) => {
+    addButton(label, () => chapterChoice(i));
+  });
+}
+
+function chapterChoice(idx) {
+  const ch = MISSIONS[state.currentMissionIdx].chapters[state.currentChapterIdx];
+  const outcome = ch.outcomes[idx];
+  const bad = outcome.includes('Punkteabzug');
+
+  log('> ' + ch.choices[idx] + '\n', 'cyan');
+  log(outcome + '\n', bad ? 'red' : 'green');
+  state.notebook.push(ch.clue);
+  updateStatus();
+
+  if (bad) state.currentMissionPts -= 2;
+  else     state.currentMissionPts += ch.pts;
+
+  if (ch.pQ) {
+    log('\nRAETSEL: ' + ch.pQ + '\n', 'yellow');
+    showPuzzleInput(ch);
+  } else {
+    state.currentChapterIdx++;
+    showChapter();
+  }
+}
+
+function showPuzzleInput(ch) {
+  clearButtons();
+  const grid = document.getElementById('btn-grid');
+
+  const area = document.createElement('div');
+  area.className = 'puzzle-area';
+
+  const inp = document.createElement('input');
+  inp.className = 'puzzle-input';
+  inp.placeholder = 'Deine Antwort...';
+  inp.autofocus = true;
+
+  const btn = document.createElement('button');
+  btn.className = 'thw-btn gold-btn';
+  btn.textContent = '▶ Antworten';
+
+  const submit = () => {
+    const ans = inp.value.trim();
+    if (ans.toLowerCase() === ch.pA.toLowerCase()) {
+      log('✓ RICHTIG! +' + ch.pts + ' Punkte\n', 'green');
+      state.currentMissionPts += ch.pts;
+    } else {
+      log('✗ FALSCH! Richtige Antwort: ' + ch.pA + ' | -2 Punkte\n', 'red');
+      state.currentMissionPts -= 2;
+    }
+    updateStatus();
+    state.currentChapterIdx++;
+    showChapter();
+  };
+
+  btn.addEventListener('click', submit);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+
+  area.appendChild(inp);
+  area.appendChild(btn);
+  grid.appendChild(area);
+  setTimeout(() => inp.focus(), 50);
+}
+
+// ===================== END MISSION =====================
+
+function endMission() {
+  const passed = state.currentMissionPts > 0;
+  const mIdx = state.currentMissionIdx;
+  setAscii(ASCII.missions[mIdx]);
+  clearButtons();
+
+  if (passed) {
+    state.points += state.currentMissionPts;
+    if (mIdx + 1 >= state.unlockedMissions && state.unlockedMissions < MISSIONS.length)
+      state.unlockedMissions = mIdx + 2;
+    saveGame();
+
+    log('\n', 'white');
+    log('╔══════════════════════════════╗\n', 'gold');
+    log('║   MISSION BESTANDEN!         ║\n', 'gold');
+    log('║   +' + String(state.currentMissionPts).padEnd(4) + ' Punkte                  ║\n', 'gold');
+    log('╚══════════════════════════════╝\n', 'gold');
+
+    if (mIdx + 1 < MISSIONS.length)
+      log('Neue Mission freigeschaltet: ' + MISSIONS[mIdx + 1].title + '\n', 'green');
+
+    log('Gesammelte Hinweise: ' + state.notebook.length + '\n\n', 'cyan');
+    updateStatus();
+
+    if (mIdx + 1 < MISSIONS.length)
+      addButton('Naechste Mission >>', () => startEquipPhase(mIdx + 1), 'green-btn');
+
+    addButton('Zum Hauptmenue', showMainMenu);
+  } else {
+    log('\n', 'white');
+    log('╔══════════════════════════════╗\n', 'red');
+    log('║   MISSION FEHLGESCHLAGEN!    ║\n', 'red');
+    log('║   ' + String(state.currentMissionPts).padEnd(4) + ' Punkte                  ║\n', 'red');
+    log('╚══════════════════════════════╝\n', 'red');
+    log('Du musst diese Mission wiederholen!\n\n', 'orange');
+    updateStatus();
+
+    addButton('Mission wiederholen', () => startEquipPhase(mIdx), 'red-btn');
+    addButton('Zum Hauptmenue', showMainMenu);
+  }
+}
+
+// ===================== INIT =====================
+
+loadGame();
+updateStatus();
+showMainMenu();
+</script>
+</body>
+</html>
